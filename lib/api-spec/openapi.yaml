@@ -3,13 +3,27 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Rural Health Centre Smart Operations Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: dashboard
+    description: Dashboard summary and analytics
+  - name: medicines
+    description: Medicine inventory management
+  - name: patients
+    description: Patient footfall and records
+  - name: beds
+    description: Bed occupancy management
+  - name: staff
+    description: Staff and doctor management
+  - name: attendance
+    description: Staff attendance and shifts
+  - name: alerts
+    description: Intelligent alert system
 paths:
   /healthz:
     get:
@@ -24,6 +38,626 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Dashboard ───────────────────────────────────────────────────────────────
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get operational dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/patient-trends:
+    get:
+      operationId: getPatientTrends
+      tags: [dashboard]
+      summary: Get patient footfall trends (last 7 days)
+      responses:
+        "200":
+          description: Patient trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PatientTrendDay"
+
+  /dashboard/medicine-consumption:
+    get:
+      operationId: getMedicineConsumption
+      tags: [dashboard]
+      summary: Get top medicine consumption analytics
+      responses:
+        "200":
+          description: Medicine consumption data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MedicineConsumptionStat"
+
+  # ─── Medicines ───────────────────────────────────────────────────────────────
+  /medicines:
+    get:
+      operationId: getMedicines
+      tags: [medicines]
+      summary: List all medicines
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: lowStockOnly
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of medicines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Medicine"
+    post:
+      operationId: createMedicine
+      tags: [medicines]
+      summary: Add a new medicine to inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineInput"
+      responses:
+        "201":
+          description: Created medicine
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+
+  /medicines/{id}:
+    get:
+      operationId: getMedicine
+      tags: [medicines]
+      summary: Get medicine by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Medicine details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateMedicine
+      tags: [medicines]
+      summary: Update medicine details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineUpdate"
+      responses:
+        "200":
+          description: Updated medicine
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+    delete:
+      operationId: deleteMedicine
+      tags: [medicines]
+      summary: Delete a medicine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /medicines/low-stock:
+    get:
+      operationId: getLowStockMedicines
+      tags: [medicines]
+      summary: Get medicines with stock below threshold
+      responses:
+        "200":
+          description: Low stock medicines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Medicine"
+
+  /medicines/{id}/transactions:
+    get:
+      operationId: getMedicineTransactions
+      tags: [medicines]
+      summary: Get issue/replenishment log for a medicine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transaction log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MedicineTransaction"
+    post:
+      operationId: createMedicineTransaction
+      tags: [medicines]
+      summary: Record a medicine issue or replenishment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedicineTransactionInput"
+      responses:
+        "201":
+          description: Transaction recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineTransaction"
+
+  # ─── Patients ────────────────────────────────────────────────────────────────
+  /patients:
+    get:
+      operationId: getPatients
+      tags: [patients]
+      summary: List patients
+      parameters:
+        - name: date
+          in: query
+          description: Filter by visit date (YYYY-MM-DD). Defaults to today.
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [OPD, IPD]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of patients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Patient"
+    post:
+      operationId: createPatient
+      tags: [patients]
+      summary: Register / check-in a patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientInput"
+      responses:
+        "201":
+          description: Patient registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /patients/{id}:
+    get:
+      operationId: getPatient
+      tags: [patients]
+      summary: Get patient by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Patient record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "404":
+          description: Not found
+    patch:
+      operationId: updatePatient
+      tags: [patients]
+      summary: Update patient record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientUpdate"
+      responses:
+        "200":
+          description: Updated patient
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /patients/footfall/stats:
+    get:
+      operationId: getFootfallStats
+      tags: [patients]
+      summary: Get OPD/IPD counts grouped by hour or day
+      parameters:
+        - name: groupBy
+          in: query
+          schema:
+            type: string
+            enum: [hour, day, week]
+            default: day
+      responses:
+        "200":
+          description: Footfall statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FootfallStats"
+
+  # ─── Beds ────────────────────────────────────────────────────────────────────
+  /beds:
+    get:
+      operationId: getBeds
+      tags: [beds]
+      summary: List all beds
+      parameters:
+        - name: ward
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [available, occupied, reserved, maintenance]
+      responses:
+        "200":
+          description: List of beds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bed"
+    post:
+      operationId: createBed
+      tags: [beds]
+      summary: Add a new bed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BedInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bed"
+
+  /beds/{id}:
+    patch:
+      operationId: updateBed
+      tags: [beds]
+      summary: Update bed status or assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BedUpdate"
+      responses:
+        "200":
+          description: Updated bed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bed"
+
+  /beds/occupancy/summary:
+    get:
+      operationId: getBedOccupancySummary
+      tags: [beds]
+      summary: Get bed occupancy counts by ward and status
+      responses:
+        "200":
+          description: Occupancy summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BedOccupancySummary"
+
+  # ─── Staff ───────────────────────────────────────────────────────────────────
+  /staff:
+    get:
+      operationId: getStaff
+      tags: [staff]
+      summary: List all staff members
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: onDuty
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffMember"
+    post:
+      operationId: createStaffMember
+      tags: [staff]
+      summary: Add a staff member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffMemberInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+
+  /staff/{id}:
+    get:
+      operationId: getStaffMember
+      tags: [staff]
+      summary: Get staff member by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Staff member record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+    patch:
+      operationId: updateStaffMember
+      tags: [staff]
+      summary: Update staff member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffMemberUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+
+  /staff/duty/summary:
+    get:
+      operationId: getStaffDutySummary
+      tags: [staff]
+      summary: Get on-duty vs off-duty staff counts by role
+      responses:
+        "200":
+          description: Duty summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffDutySummary"
+
+  # ─── Attendance ──────────────────────────────────────────────────────────────
+  /attendance:
+    get:
+      operationId: getAttendanceLogs
+      tags: [attendance]
+      summary: List attendance logs
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: staffId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Attendance logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceLog"
+    post:
+      operationId: createAttendanceLog
+      tags: [attendance]
+      summary: Record staff check-in or check-out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceLogInput"
+      responses:
+        "201":
+          description: Attendance logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceLog"
+
+  /attendance/{id}:
+    patch:
+      operationId: updateAttendanceLog
+      tags: [attendance]
+      summary: Update an attendance log (e.g., add check-out time)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceLogUpdate"
+      responses:
+        "200":
+          description: Updated log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceLog"
+
+  # ─── Alerts ──────────────────────────────────────────────────────────────────
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: List all alerts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, dismissed]
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Alerts list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /alerts/active:
+    get:
+      operationId: getActiveAlerts
+      tags: [alerts]
+      summary: Get all active (unread/undismissed) alerts
+      responses:
+        "200":
+          description: Active alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}/dismiss:
+    patch:
+      operationId: dismissAlert
+      tags: [alerts]
+      summary: Dismiss an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Alert dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +668,643 @@ components:
       required:
         - status
 
+    # ─── Dashboard ─────────────────────────────────────────────────────────────
+    DashboardSummary:
+      type: object
+      required:
+        - patientsToday
+        - opdToday
+        - ipdToday
+        - totalBeds
+        - occupiedBeds
+        - availableBeds
+        - staffOnDuty
+        - totalStaff
+        - lowStockCount
+        - expiringMedicinesCount
+        - activeAlertsCount
+        - medicinesTotal
+      properties:
+        patientsToday:
+          type: integer
+        opdToday:
+          type: integer
+        ipdToday:
+          type: integer
+        totalBeds:
+          type: integer
+        occupiedBeds:
+          type: integer
+        availableBeds:
+          type: integer
+        staffOnDuty:
+          type: integer
+        totalStaff:
+          type: integer
+        lowStockCount:
+          type: integer
+        expiringMedicinesCount:
+          type: integer
+        activeAlertsCount:
+          type: integer
+        medicinesTotal:
+          type: integer
+
+    PatientTrendDay:
+      type: object
+      required: [date, opd, ipd, total]
+      properties:
+        date:
+          type: string
+        opd:
+          type: integer
+        ipd:
+          type: integer
+        total:
+          type: integer
+
+    MedicineConsumptionStat:
+      type: object
+      required: [medicineName, totalIssued, unit]
+      properties:
+        medicineName:
+          type: string
+        totalIssued:
+          type: integer
+        unit:
+          type: string
+
+    # ─── Medicine ──────────────────────────────────────────────────────────────
+    Medicine:
+      type: object
+      required:
+        - id
+        - name
+        - genericName
+        - category
+        - currentStock
+        - unit
+        - minimumStock
+        - expiryDate
+        - batchNumber
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        genericName:
+          type: string
+        category:
+          type: string
+        currentStock:
+          type: integer
+        unit:
+          type: string
+        minimumStock:
+          type: integer
+        expiryDate:
+          type: string
+        batchNumber:
+          type: string
+        supplier:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    MedicineInput:
+      type: object
+      required:
+        - name
+        - genericName
+        - category
+        - currentStock
+        - unit
+        - minimumStock
+        - expiryDate
+        - batchNumber
+      properties:
+        name:
+          type: string
+        genericName:
+          type: string
+        category:
+          type: string
+        currentStock:
+          type: integer
+        unit:
+          type: string
+        minimumStock:
+          type: integer
+        expiryDate:
+          type: string
+        batchNumber:
+          type: string
+        supplier:
+          type: string
+        notes:
+          type: string
+
+    MedicineUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        genericName:
+          type: string
+        category:
+          type: string
+        currentStock:
+          type: integer
+        unit:
+          type: string
+        minimumStock:
+          type: integer
+        expiryDate:
+          type: string
+        batchNumber:
+          type: string
+        supplier:
+          type: string
+        notes:
+          type: string
+
+    MedicineTransaction:
+      type: object
+      required:
+        - id
+        - medicineId
+        - type
+        - quantity
+        - performedBy
+        - createdAt
+      properties:
+        id:
+          type: integer
+        medicineId:
+          type: integer
+        medicineName:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [issue, replenishment]
+        quantity:
+          type: integer
+        performedBy:
+          type: string
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    MedicineTransactionInput:
+      type: object
+      required:
+        - type
+        - quantity
+        - performedBy
+      properties:
+        type:
+          type: string
+          enum: [issue, replenishment]
+        quantity:
+          type: integer
+        performedBy:
+          type: string
+        notes:
+          type: string
+
+    # ─── Patient ───────────────────────────────────────────────────────────────
+    Patient:
+      type: object
+      required:
+        - id
+        - name
+        - age
+        - gender
+        - type
+        - diagnosis
+        - status
+        - checkInTime
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+          enum: [male, female, other]
+        phone:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [OPD, IPD]
+        diagnosis:
+          type: string
+        status:
+          type: string
+          enum: [waiting, in-consultation, admitted, discharged]
+        checkInTime:
+          type: string
+        checkOutTime:
+          type: ["string", "null"]
+        assignedDoctor:
+          type: ["string", "null"]
+        bedId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    PatientInput:
+      type: object
+      required:
+        - name
+        - age
+        - gender
+        - type
+        - diagnosis
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+          enum: [male, female, other]
+        phone:
+          type: string
+        address:
+          type: string
+        type:
+          type: string
+          enum: [OPD, IPD]
+        diagnosis:
+          type: string
+        assignedDoctor:
+          type: string
+        bedId:
+          type: integer
+
+    PatientUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+          enum: [male, female, other]
+        phone:
+          type: string
+        address:
+          type: string
+        type:
+          type: string
+          enum: [OPD, IPD]
+        diagnosis:
+          type: string
+        status:
+          type: string
+          enum: [waiting, in-consultation, admitted, discharged]
+        checkOutTime:
+          type: string
+        assignedDoctor:
+          type: string
+        bedId:
+          type: integer
+
+    FootfallStats:
+      type: object
+      required: [total, opd, ipd, groups]
+      properties:
+        total:
+          type: integer
+        opd:
+          type: integer
+        ipd:
+          type: integer
+        groups:
+          type: array
+          items:
+            type: object
+            required: [label, opd, ipd]
+            properties:
+              label:
+                type: string
+              opd:
+                type: integer
+              ipd:
+                type: integer
+
+    # ─── Bed ───────────────────────────────────────────────────────────────────
+    Bed:
+      type: object
+      required:
+        - id
+        - bedNumber
+        - ward
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        bedNumber:
+          type: string
+        ward:
+          type: string
+        status:
+          type: string
+          enum: [available, occupied, reserved, maintenance]
+        patientId:
+          type: ["integer", "null"]
+        patientName:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    BedInput:
+      type: object
+      required:
+        - bedNumber
+        - ward
+      properties:
+        bedNumber:
+          type: string
+        ward:
+          type: string
+        notes:
+          type: string
+
+    BedUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [available, occupied, reserved, maintenance]
+        patientId:
+          type: integer
+        ward:
+          type: string
+        notes:
+          type: string
+
+    BedOccupancySummary:
+      type: object
+      required: [total, available, occupied, reserved, maintenance, byWard]
+      properties:
+        total:
+          type: integer
+        available:
+          type: integer
+        occupied:
+          type: integer
+        reserved:
+          type: integer
+        maintenance:
+          type: integer
+        occupancyRate:
+          type: number
+        byWard:
+          type: array
+          items:
+            type: object
+            required: [ward, total, available, occupied]
+            properties:
+              ward:
+                type: string
+              total:
+                type: integer
+              available:
+                type: integer
+              occupied:
+                type: integer
+              reserved:
+                type: integer
+              maintenance:
+                type: integer
+
+    # ─── Staff ─────────────────────────────────────────────────────────────────
+    StaffMember:
+      type: object
+      required:
+        - id
+        - name
+        - role
+        - department
+        - phone
+        - shift
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role:
+          type: string
+          enum: [doctor, nurse, pharmacist, administrator, healthcare_worker]
+        department:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        shift:
+          type: string
+          enum: [morning, afternoon, night]
+        status:
+          type: string
+          enum: [on_duty, off_duty, on_leave]
+        qualifications:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    StaffMemberInput:
+      type: object
+      required:
+        - name
+        - role
+        - department
+        - phone
+        - shift
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [doctor, nurse, pharmacist, administrator, healthcare_worker]
+        department:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        shift:
+          type: string
+          enum: [morning, afternoon, night]
+        qualifications:
+          type: string
+
+    StaffMemberUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [doctor, nurse, pharmacist, administrator, healthcare_worker]
+        department:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        shift:
+          type: string
+          enum: [morning, afternoon, night]
+        status:
+          type: string
+          enum: [on_duty, off_duty, on_leave]
+        qualifications:
+          type: string
+
+    StaffDutySummary:
+      type: object
+      required: [totalOnDuty, totalOffDuty, totalOnLeave, byRole]
+      properties:
+        totalOnDuty:
+          type: integer
+        totalOffDuty:
+          type: integer
+        totalOnLeave:
+          type: integer
+        byRole:
+          type: array
+          items:
+            type: object
+            required: [role, onDuty, offDuty]
+            properties:
+              role:
+                type: string
+              onDuty:
+                type: integer
+              offDuty:
+                type: integer
+              onLeave:
+                type: integer
+
+    # ─── Attendance ────────────────────────────────────────────────────────────
+    AttendanceLog:
+      type: object
+      required:
+        - id
+        - staffId
+        - date
+        - checkInTime
+        - createdAt
+      properties:
+        id:
+          type: integer
+        staffId:
+          type: integer
+        staffName:
+          type: ["string", "null"]
+        staffRole:
+          type: ["string", "null"]
+        date:
+          type: string
+        checkInTime:
+          type: string
+        checkOutTime:
+          type: ["string", "null"]
+        shift:
+          type: string
+          enum: [morning, afternoon, night]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    AttendanceLogInput:
+      type: object
+      required:
+        - staffId
+        - shift
+        - checkInTime
+      properties:
+        staffId:
+          type: integer
+        shift:
+          type: string
+          enum: [morning, afternoon, night]
+        checkInTime:
+          type: string
+        notes:
+          type: string
+
+    AttendanceLogUpdate:
+      type: object
+      properties:
+        checkOutTime:
+          type: string
+        notes:
+          type: string
+
+    # ─── Alert ─────────────────────────────────────────────────────────────────
+    Alert:
+      type: object
+      required:
+        - id
+        - type
+        - severity
+        - title
+        - message
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [low_stock, expiry, bed_capacity, staff_shortage, general]
+        severity:
+          type: string
+          enum: [critical, warning, info]
+        title:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum: [active, dismissed]
+        relatedEntityId:
+          type: ["integer", "null"]
+        relatedEntityType:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        dismissedAt:
+          type: ["string", "null"]

@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Rural Health Centre Platform"
+version = "1.0.0"
+id = "artifacts/rural-health"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25778
+
+[services.development]
+run = "pnpm --filter @workspace/rural-health run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/rural-health", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/rural-health/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25778"
+BASE_PATH = "/"
